@@ -1,0 +1,4 @@
+method,top1_accuracy
+nearest_baseline,0.64
+logistic_regression,0.819
+xgboost,0.807

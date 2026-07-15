@@ -1,0 +1,4 @@
+feature,low_fence,high_fence,n_outliers,pct,max_before
+m_dist,0.0,23.866,6,0.0,18.41
+swap_batt,0.0,12.0,14371,5.07,64.0
+people_wait,0.0,5.0,5675,2.0,22.0

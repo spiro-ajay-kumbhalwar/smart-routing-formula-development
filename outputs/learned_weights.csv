@@ -1,0 +1,4 @@
+coef,feature,LR_coef_std,direction,LR_weight_share,XGB_weight_share
+b1,m_dist,-2.0596,-,0.639,0.783
+b2,swap_batt,0.202,+,0.063,0.047
+b3,people_wait,-0.9597,-,0.298,0.17

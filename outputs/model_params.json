@@ -1,0 +1,25 @@
+{
+  "features": [
+    "m_dist",
+    "swap_batt",
+    "people_wait"
+  ],
+  "note": "utilisation removed \u2014 3-feature model",
+  "standardize_mean": [
+    9.863825291515884,
+    4.452771958041465,
+    1.2249345720553897
+  ],
+  "standardize_std": [
+    4.427373083882301,
+    3.1552302078646437,
+    1.3671745121035523
+  ],
+  "coef": [
+    -2.05962376929778,
+    0.2020228401748191,
+    -0.9596627847232853
+  ],
+  "intercept": -2.207354324438299,
+  "formula": "score = 1/(1+exp(-(intercept + sum coef_j*((x_j-mean_j)/std_j))))"
+}

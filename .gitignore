@@ -1,0 +1,14 @@
+# Raw telemetry: 862 MB, over GitHub's 100 MB per-file limit. Not distributed.
+# Only scripts/03_waiting_counts.py reads it; its output is shipped instead as
+# intermediate/candidates_with_wait_p95_90.csv.
+inputs/telemetry_full_day_UG.csv
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# OS
+.DS_Store
