@@ -1,0 +1,142 @@
+-- Available (charged, SoC >= 80) batteries at swap stations, every 15 min in LOCAL time,
+-- 2026-09-21 00:00 -> 2026-09-25 23:45 local, for Uganda, Kenya, Rwanda.
+-- Local offsets: Rwanda UTC+2, Kenya UTC+3, Uganda UTC+3 (no DST). All source data is UTC,
+-- so each local slot is converted to its UTC instant for the snapshot.
+-- Snapshot logic is the same as test.txt (CTE x): a battery counts at time t if its latest
+-- atlas_battery_transactions row before t (within 3 days) is attached to a 'Swap Station'
+-- with status Active / In Transit, and its latest IoT SoC (3h before t, after that transaction) is 80-100.
+
+WITH country_tz AS (
+    SELECT * FROM (VALUES ('Rwanda', 2), ('Kenya', 3), ('Uganda', 3)) AS v(country, utc_offset_h)
+),
+
+-- local 15-min slots per country, plus the matching UTC instant
+grid AS (
+    SELECT
+        c.country,
+        g.local_t,
+        g.local_t - c.utc_offset_h * INTERVAL '1' HOUR AS t
+    FROM country_tz c
+    CROSS JOIN UNNEST(sequence(TIMESTAMP '2026-09-21 00:00:00', TIMESTAMP '2026-09-25 23:45:00', INTERVAL '15' MINUTE)) AS g(local_t)
+),
+
+-- station name -> country (deduplicated so the join cannot multiply rows)
+station_cte AS (
+    SELECT lower(station_code) AS station_key, arbitrary(station_code) AS station_name,
+           arbitrary(swap_station_id) AS station_id, arbitrary(country) AS country
+    FROM "Data-athena-Prod"."landing_db"."atlas_swap_station"
+    WHERE country IN ('Uganda', 'Kenya', 'Rwanda')
+    GROUP BY 1
+),
+
+-- Each transaction is "current" from modified_time until the next transaction for the same battery.
+-- (Replaces ROW_NUMBER per snapshot, so the table is scanned once instead of once per 15-min slot.)
+txn AS (
+    SELECT
+        battery_oem_no, attached_to_details, attached_to, battery_status, modified_time,
+        COALESCE(
+            lead(modified_time) OVER (PARTITION BY battery_oem_no ORDER BY modified_time, attached_to_details DESC),
+            TIMESTAMP '2099-01-01 00:00:00'
+        ) AS valid_to
+    FROM awsdatacatalog.prod_staging_db."atlas_battery_transactions"
+    WHERE modified_time >= TIMESTAMP '2026-09-17 00:00:00'   -- 3 days before earliest UTC slot (20 Sep 21:00)
+      AND modified_time <  TIMESTAMP '2026-09-26 00:00:00'
+),
+
+txn_station AS (
+    SELECT x.battery_oem_no, x.modified_time, x.valid_to, sc.country, sc.station_name, sc.station_id
+    FROM txn x
+    JOIN station_cte sc ON lower(x.attached_to_details) = sc.station_key
+    WHERE x.attached_to = 'Swap Station'
+      AND x.battery_status IN ('Active', 'In Transit')
+),
+
+held AS (
+    SELECT g.country, x.station_name, x.station_id, g.local_t, g.t, x.battery_oem_no, x.modified_time
+    FROM grid g
+    JOIN txn_station x
+      ON  x.country = g.country
+      AND g.t >  x.modified_time
+      AND g.t <= x.valid_to
+      AND g.t <  date_trunc('day', x.modified_time) + INTERVAL '4' DAY   -- original 3-day lookback
+),
+
+-- IoT SoC readings (3 sources, same as test.txt), UTC
+readings AS (
+    SELECT bms_id, soc, ts
+    FROM (
+        SELECT
+            CAST(substr(CAST(_time AS varchar), 1, 19) AS timestamp) ts,
+            bms_id,
+            CAST(CAST(battery_soc AS double) AS int) soc
+        FROM awsdatacatalog.prod_landing_db.iot_bms_telemetry_critical
+        WHERE DATE_PARSE(CONCAT(year, '-', month, '-', day), '%Y-%m-%d')
+              BETWEEN DATE '2026-09-20' AND DATE '2026-09-25'
+
+        UNION ALL
+
+        SELECT
+            from_unixtime(CAST(ts AS DOUBLE)) ts,
+            bmsid bms_id,
+            CAST(CAST(soc AS decimal) AS int) soc
+        FROM "Data-Athena-Prod".landing_db.iot_trakmate
+        WHERE DATE_PARSE(CONCAT(partition_0, '-', partition_1, '-', partition_2), '%Y-%m-%d')
+              BETWEEN DATE '2026-09-20' AND DATE '2026-09-25'
+          AND TRY_CAST(ts AS bigint) BETWEEN 1000000000 AND 9999999999
+          AND product <> 'tmd024-veh'
+          AND length(bmsid) = 18
+
+        UNION ALL
+
+        SELECT
+            CAST(substr(CAST(u._time AS varchar), 1, 19) AS timestamp) ts,
+            u.batid bms_id,
+            CAST(u.soc AS int) soc
+        FROM "Data-Athena-Prod".staging_db.iotdb_6 u
+        WHERE DATE_PARSE(CONCAT(u.partition_0, '-', u.partition_1, '-', u.partition_2), '%Y-%m-%d')
+              BETWEEN DATE '2026-09-20' AND DATE '2026-09-25'
+    )
+    WHERE ts >= TIMESTAMP '2026-09-20 18:00:00'   -- 3h before earliest UTC slot
+      AND ts <  TIMESTAMP '2026-09-26 00:00:00'
+),
+
+-- latest SoC per battery per 15-min bucket
+readings_b AS (
+    SELECT
+        bms_id,
+        from_unixtime(floor(to_unixtime(ts) / 900) * 900) AS bucket,
+        max_by(soc, ts) AS soc,
+        max(ts) AS ts
+    FROM readings
+    GROUP BY 1, 2
+),
+
+battery_soc AS (
+    SELECT
+        h.country, h.station_name, h.station_id, h.local_t, h.battery_oem_no,
+        max_by(r.soc, r.ts) AS soc
+    FROM held h
+    LEFT JOIN readings_b r
+        ON  r.bms_id = h.battery_oem_no
+        AND r.bucket >= h.t - INTERVAL '3' HOUR
+        AND r.bucket <  h.t
+        AND r.ts     >  h.modified_time
+        AND r.ts     <  h.t
+    GROUP BY h.country, h.station_name, h.station_id, h.local_t, h.battery_oem_no
+)
+
+-- One result set: country totals (level = 'country', station columns = 'ALL')
+-- plus every station (level = 'station').
+SELECT
+    local_t AS interval_start_local,
+    country,
+    CASE WHEN GROUPING(station_name) = 1 THEN 'country' ELSE 'station' END AS level,
+    COALESCE(station_name, 'ALL') AS station_name,
+    COALESCE(station_id, 'ALL') AS station_id,
+    SUM(CASE WHEN soc BETWEEN 80 AND 100 THEN 1 ELSE 0 END) AS available_batteries_80_plus
+FROM battery_soc
+GROUP BY GROUPING SETS (
+    (local_t, country),
+    (local_t, country, station_name, station_id)
+)
+ORDER BY local_t, country, level, station_name;

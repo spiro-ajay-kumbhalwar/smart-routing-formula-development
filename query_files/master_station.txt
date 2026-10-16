@@ -1,0 +1,8 @@
+ SELECT station_name AS station,
+		CAST(latitude AS DOUBLE) AS station_lat,
+		CAST(longitude AS DOUBLE) AS station_lon,
+		station_code,
+		country
+	FROM awsdatacatalog.prod_curated_db.station_master WHERE country = "Uganda";
+
+	

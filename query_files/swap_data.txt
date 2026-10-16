@@ -1,0 +1,28 @@
+-- ===========================================================================================
+-- SWAP DATA  ->  save the result as  input_files/swaps.csv
+--
+-- BEFORE RUNNING: change the dates and the country in the example below, then replace the
+-- SELECT * line at the bottom of this file with the edited example.
+-- (The SELECT * line pulls the whole swap history of every country - far too large.)
+--
+-- Columns the pipeline needs: "Swap Date", "Country", "Station", "Incoming Battery OEM".
+-- (Keep all columns with SELECT * if you prefer - extra columns are ignored.)
+--
+-- "Swap Date" is always UTC. Keep the window in UTC too.
+-- Cover the whole day you want to run, and ALSO the following ~3 hours: the pipeline looks for the
+-- swap up to 3 h after each low-SOC event. Peak = 16:00-20:00 local = 14:00-18:00 UTC (Rwanda),
+-- so swaps up to 21:00 UTC are needed. Pulling the full UTC day (as below) is the simplest way.
+--
+-- EXAMPLE - Rwanda, 18 Sept 2026 (UTC day):
+--
+-- SELECT *
+-- FROM awsdatacatalog.prod_curated_db.all_swapping_history
+-- WHERE "Country" = 'Rwanda'
+--   AND "Swap Date" >= TIMESTAMP '2026-09-18 00:00:00'
+--   AND "Swap Date" <  TIMESTAMP '2026-09-19 00:00:00';
+--
+-- For several days, move the end date: e.g. 21-25 Sept 2026 -> '2026-09-21 00:00:00' to '2026-09-26 00:00:00'.
+-- For another country change 'Rwanda' to 'Kenya' or 'Uganda'.
+-- ===========================================================================================
+
+SELECT * FROM awsdatacatalog.prod_curated_db.all_swapping_history

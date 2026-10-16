@@ -1,0 +1,7 @@
+.env
+__pycache__/
+*.pyc
+intermediate/
+outputs/
+input_files/*
+!input_files/.gitkeep

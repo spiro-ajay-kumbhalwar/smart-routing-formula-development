@@ -1,0 +1,211 @@
+--Kenya Query
+
+WITH all_battery_data AS (
+
+    SELECT
+        _time,
+        CAST(_time AS timestamp) AS datetime_utc,
+        bmsid AS bms_id,
+        CAST(soc AS DOUBLE) AS battery_soc,
+        CAST(lat AS DOUBLE) AS location_latitude,
+        CAST(lng AS DOUBLE) AS location_longitude
+    FROM "Data-Athena-Prod"."landing_db"."iot_trakmate"
+    WHERE
+        CAST(_time AS timestamp) >= TIMESTAMP '2026-09-14 00:00:00'
+        AND CAST(_time AS timestamp) < TIMESTAMP '2026-09-19 00:00:00'
+        AND TRY_CAST(lat AS DOUBLE) != 0
+        AND TRY_CAST(lng AS DOUBLE) != 0
+        AND TRY_CAST(lat AS DOUBLE) BETWEEN -4.67677 AND 5.506
+        AND TRY_CAST(lng AS DOUBLE) BETWEEN 33.8935689697 AND 41.8550830926
+
+    UNION ALL
+
+    SELECT
+        CAST(_time AS timestamp) AS _time,
+        CAST(_time AS timestamp) AS datetime_utc,
+        bms_id,
+        CAST(battery_soc AS DOUBLE) AS battery_soc,
+        CAST(location_latitude AS DOUBLE) / 1000000 AS location_latitude,
+        CAST(location_longitude AS DOUBLE) / 1000000 AS location_longitude
+    FROM "Data-Athena-Prod"."landing_db"."iot_bms_telemetry_critical"
+    WHERE
+        CAST(_time AS timestamp) >= TIMESTAMP '2026-09-14 00:00:00'
+        AND CAST(_time AS timestamp) < TIMESTAMP '2026-09-19 00:00:00'
+        AND CAST(location_latitude AS DOUBLE) != 0
+        AND CAST(location_longitude AS DOUBLE) != 0
+        AND (CAST(location_latitude AS DOUBLE) / 1000000) BETWEEN -4.67677 AND 5.506
+        AND (CAST(location_longitude AS DOUBLE) / 1000000) BETWEEN 33.8935689697 AND 41.8550830926
+
+    UNION ALL
+
+    SELECT
+        t1._time,
+        CAST(t1._time AS timestamp) AS datetime_utc,
+        t1.batid AS bms_id,
+        t1.soc AS battery_soc,
+        CAST(t2.lat AS DOUBLE) AS location_latitude,
+        CAST(t2.lon AS DOUBLE) AS location_longitude
+    FROM "Data-Athena-Prod"."landing_db"."unique6_fixed_v1" t1
+    INNER JOIN "Data-Athena-Prod"."landing_db"."unique41_fixed_v1" t2
+        ON CAST(t1._time AS timestamp) = CAST(t2._time AS timestamp)
+        AND t1.imei = t2.imei
+    WHERE
+        CAST(t1._time AS timestamp) >= TIMESTAMP '2026-09-14 00:00:00'
+        AND CAST(t1._time AS timestamp) < TIMESTAMP '2026-09-19 00:00:00'
+        AND CAST(t2.lat AS DOUBLE) != 0
+        AND CAST(t2.lon AS DOUBLE) != 0
+        AND CAST(t2.lat AS DOUBLE) BETWEEN -4.67677 AND 5.506
+        AND CAST(t2.lon AS DOUBLE) BETWEEN 33.8935689697 AND 41.8550830926
+)
+
+SELECT
+    battery_data.*,
+    t.country
+FROM all_battery_data battery_data
+LEFT JOIN "Data-Athena-Prod"."landing_db"."iot_bms_country_mapping" t
+    ON battery_data.bms_id = t.bms_id
+WHERE UPPER(t.country) = 'KENYA';
+
+
+
+
+
+
+------------------------------------------------------------------------------------------------------------
+--Uganda Query 
+
+WITH all_battery_data AS ( 
+  
+    SELECT 
+        _time, 
+        CAST(_time AS timestamp) AS datetime_utc, 
+        bmsid AS bms_id, 
+        CAST(soc AS DOUBLE) AS battery_soc, 
+        CAST(lat AS DOUBLE) AS location_latitude, 
+        CAST(lng AS DOUBLE) AS location_longitude 
+    FROM "Data-Athena-Prod"."landing_db"."iot_trakmate" 
+    WHERE 
+        CAST(_time AS timestamp) >= TIMESTAMP '2026-06-01 00:00:00' 
+        AND CAST(_time AS timestamp) < TIMESTAMP '2026-06-08 00:00:00' 
+        AND TRY_CAST(lat AS DOUBLE) != 0 
+        AND TRY_CAST(lng AS DOUBLE) != 0 
+        AND TRY_CAST(lat AS DOUBLE) BETWEEN -1.44332244223 AND 4.24988494736 
+        AND TRY_CAST(lng AS DOUBLE) BETWEEN 29.5794661801 AND 35.03599 
+  
+    UNION ALL 
+  
+    SELECT 
+        CAST(_time AS timestamp) AS _time, 
+        CAST(_time AS timestamp) AS datetime_utc, 
+        bms_id, 
+        CAST(battery_soc AS DOUBLE) AS battery_soc, 
+        CAST(location_latitude AS DOUBLE) / 1000000 AS location_latitude, 
+        CAST(location_longitude AS DOUBLE) / 1000000 AS location_longitude 
+    FROM "Data-Athena-Prod"."landing_db"."iot_bms_telemetry_critical" 
+    WHERE 
+        CAST(_time AS timestamp) >= TIMESTAMP '2026-06-01 00:00:00' 
+        AND CAST(_time AS timestamp) < TIMESTAMP '2026-06-08 00:00:00' 
+        AND CAST(location_latitude AS DOUBLE) != 0 
+        AND CAST(location_longitude AS DOUBLE) != 0 
+        AND (CAST(location_latitude AS DOUBLE) / 1000000) BETWEEN -1.44332244223 AND 4.24988494736 
+        AND (CAST(location_longitude AS DOUBLE) / 1000000) BETWEEN 29.5794661801 AND 35.03599 
+  
+    UNION ALL 
+  
+    SELECT 
+        t1._time, 
+        CAST(t1._time AS timestamp) AS datetime_utc, 
+        t1.batid AS bms_id, 
+        t1.soc AS battery_soc, 
+        CAST(t2.lat AS DOUBLE) AS location_latitude, 
+        CAST(t2.lon AS DOUBLE) AS location_longitude 
+    FROM "Data-Athena-Prod"."landing_db"."unique6_fixed_v1" t1 
+    INNER JOIN "Data-Athena-Prod"."landing_db"."unique41_fixed_v1" t2 
+        ON CAST(t1._time AS timestamp) = CAST(t2._time AS timestamp) 
+        AND t1.imei = t2.imei 
+    WHERE 
+        CAST(t1._time AS timestamp) >= TIMESTAMP '2026-06-01 00:00:00' 
+        AND CAST(t1._time AS timestamp) < TIMESTAMP '2026-06-08 00:00:00' 
+        AND CAST(t2.lat AS DOUBLE) != 0 
+        AND CAST(t2.lon AS DOUBLE) != 0 
+        AND CAST(t2.lat AS DOUBLE) BETWEEN -1.44332244223 AND 4.24988494736 
+        AND CAST(t2.lon AS DOUBLE) BETWEEN 29.5794661801 AND 35.03599 
+) 
+  
+SELECT 
+    battery_data.*, 
+    t.country 
+FROM all_battery_data battery_data 
+LEFT JOIN "Data-Athena-Prod"."landing_db"."iot_bms_country_mapping" t 
+    ON battery_data.bms_id = t.bms_id 
+WHERE UPPER(t.country) = 'UGANDA'; 
+
+
+------------------------------------------------------------------------------------------------------------------
+-- Rwanda Query
+
+WITH all_battery_data AS (
+
+    SELECT
+        _time,
+        CAST(_time AS timestamp) AS datetime_utc,
+        bmsid AS bms_id,
+        CAST(soc AS DOUBLE) AS battery_soc,
+        CAST(lat AS DOUBLE) AS location_latitude,
+        CAST(lng AS DOUBLE) AS location_longitude
+    FROM "Data-Athena-Prod"."landing_db"."iot_trakmate"
+    WHERE
+        CAST(_time AS timestamp) >= TIMESTAMP '2026-09-14 00:00:00'
+        AND CAST(_time AS timestamp) < TIMESTAMP '2026-09-19 00:00:00'
+        AND TRY_CAST(lat AS DOUBLE) != 0
+        AND TRY_CAST(lng AS DOUBLE) != 0
+        AND TRY_CAST(lat AS DOUBLE) BETWEEN -2.91785776125 AND -1.13465911215
+        AND TRY_CAST(lng AS DOUBLE) BETWEEN 29.0249263852 AND 30.8161348813
+
+    UNION ALL
+
+    SELECT
+        CAST(_time AS timestamp) AS _time,
+        CAST(_time AS timestamp) AS datetime_utc,
+        bms_id,
+        CAST(battery_soc AS DOUBLE) AS battery_soc,
+        CAST(location_latitude AS DOUBLE) / 1000000 AS location_latitude,
+        CAST(location_longitude AS DOUBLE) / 1000000 AS location_longitude
+    FROM "Data-Athena-Prod"."landing_db"."iot_bms_telemetry_critical"
+    WHERE
+        CAST(_time AS timestamp) >= TIMESTAMP '2026-09-14 00:00:00'
+        AND CAST(_time AS timestamp) < TIMESTAMP '2026-09-19 00:00:00'
+        AND CAST(location_latitude AS DOUBLE) != 0
+        AND CAST(location_longitude AS DOUBLE) != 0
+        AND (CAST(location_latitude AS DOUBLE) / 1000000) BETWEEN -2.91785776125 AND -1.13465911215
+        AND (CAST(location_longitude AS DOUBLE) / 1000000) BETWEEN 29.0249263852 AND 30.8161348813
+
+    UNION ALL
+
+    SELECT
+        t1._time,
+        CAST(t1._time AS timestamp) AS datetime_utc,
+        t1.batid AS bms_id,
+        t1.soc AS battery_soc,
+        CAST(t2.lat AS DOUBLE) AS location_latitude,
+        CAST(t2.lon AS DOUBLE) AS location_longitude
+    FROM "Data-Athena-Prod"."landing_db"."unique6_fixed_v1" t1
+    INNER JOIN "Data-Athena-Prod"."landing_db"."unique41_fixed_v1" t2
+        ON CAST(t1._time AS timestamp) = CAST(t2._time AS timestamp)
+        AND t1.imei = t2.imei
+    WHERE
+        CAST(t1._time AS timestamp) >= TIMESTAMP '2026-09-14 00:00:00'
+        AND CAST(t1._time AS timestamp) < TIMESTAMP '2026-09-19 00:00:00'
+        AND CAST(t2.lat AS DOUBLE) != 0
+        AND CAST(t2.lon AS DOUBLE) != 0
+        AND CAST(t2.lat AS DOUBLE) BETWEEN -2.91785776125 AND -1.13465911215
+        AND CAST(t2.lon AS DOUBLE) BETWEEN 29.0249263852 AND 30.8161348813
+)
+
+SELECT
+    battery_data.*,
+    t.country
+FROM all_battery_data battery_data
+LEFT JOIN "Data-Athena-Prod"."landing_db"."iot_bms_country_mapping" t
+    ON battery_data.bms_id = t.bms_id
+WHERE UPPER(t.country) = 'RWANDA';
